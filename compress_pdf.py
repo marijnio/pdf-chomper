@@ -115,22 +115,27 @@ def clean_path_input(raw_input: str) -> Path:
     return target_path.resolve()
 
 
-def prompt_for_pdf_file() -> Path:
+def prompt_for_pdf_file() -> Path | None:
     """
     Prompt the user to enter or drag-and-drop a PDF file path.
     Validates existence and .pdf extension.
+    Returns Path if valid, or None if user chooses to exit.
     """
     while True:
         try:
             user_input = input(
-                f"{Style.BOLD}Drag and drop your PDF here (or enter path): {Style.RESET}"
-            )
+                f"{Style.BOLD}Drag and drop your PDF here (or type 'q' to quit): {Style.RESET}"
+            ).strip()
         except (KeyboardInterrupt, EOFError):
             print(f"\n{Style.YELLOW}Operation cancelled by user.{Style.RESET}")
-            sys.exit(0)
+            return None
 
-        if not user_input.strip():
-            print(f"{Style.RED}Please provide a file path.{Style.RESET}\n")
+        # Check for quit commands
+        if user_input.lower() in ("q", "quit", "exit"):
+            return None
+
+        if not user_input:
+            print(f"{Style.RED}Please provide a file path (or 'q' to quit).{Style.RESET}\n")
             continue
 
         pdf_path = clean_path_input(user_input)
@@ -149,6 +154,50 @@ def prompt_for_pdf_file() -> Path:
             continue
 
         return pdf_path
+
+
+def prompt_next_action(previous_path: Path) -> Path | None:
+    """
+    Prompt the user for their next action after a compression:
+      1) Compress a different PDF
+      2) Retry the current PDF with a different strength
+      3) Exit
+    Returns the Path to compress next, or None to exit.
+    """
+    print(f"\n{Style.BOLD}What would you like to do next?{Style.RESET}")
+    print(f"  {Style.CYAN}1){Style.RESET} Compress a different PDF")
+    print(f"  {Style.CYAN}2){Style.RESET} Retry '{previous_path.name}' with a different strength")
+    print(f"  {Style.CYAN}3){Style.RESET} Exit (or press [Enter])\n")
+
+    while True:
+        try:
+            choice = input(f"{Style.BOLD}Enter choice [1-3] (or drag a PDF here): {Style.RESET}").strip()
+        except (KeyboardInterrupt, EOFError):
+            print(f"\n{Style.YELLOW}Operation cancelled by user.{Style.RESET}")
+            return None
+
+        # Clean exit on empty input, 3, or quit commands
+        if not choice or choice in ("3", "q", "quit", "exit"):
+            return None
+
+        # Option 1: Compress a different PDF
+        if choice == "1":
+            print()
+            return prompt_for_pdf_file()
+
+        # Option 2: Retry current PDF
+        if choice in ("2", "r", "retry"):
+            if not previous_path.exists():
+                print(f"{Style.RED}File '{previous_path.name}' no longer exists.{Style.RESET}")
+                return prompt_for_pdf_file()
+            return previous_path
+
+        # If user directly dragged/pasted a PDF file into this prompt
+        candidate_path = clean_path_input(choice)
+        if candidate_path.exists() and candidate_path.is_file() and candidate_path.suffix.lower() == ".pdf":
+            return candidate_path
+
+        print(f"{Style.RED}Invalid choice. Enter 1 (different PDF), 2 (retry), 3 (exit), or drag a PDF.{Style.RESET}")
 
 
 def prompt_for_dpi() -> int:
@@ -306,7 +355,7 @@ def main() -> None:
 
     args = parse_args()
 
-    # 2. Determine input PDF file (CLI argument or interactive prompt)
+    # 2. One-shot CLI execution mode if input was passed as an argument
     if args.input:
         input_path = clean_path_input(args.input)
         if not input_path.exists() or not input_path.is_file():
@@ -315,36 +364,38 @@ def main() -> None:
         if input_path.suffix.lower() != ".pdf":
             print(f"{Style.RED}Error: Input file must have a .pdf extension.{Style.RESET}")
             sys.exit(1)
-    else:
-        print_banner()
-        input_path = prompt_for_pdf_file()
 
-    # 3. Determine DPI (CLI argument or interactive menu)
-    if args.dpi:
-        dpi = args.dpi
-        if dpi < 20 or dpi > 1200:
-            print(f"{Style.YELLOW}Warning: Specified DPI {dpi} is unusual. Proceeding anyway.{Style.RESET}")
-    else:
-        if not args.input:
-            # Banner was already printed
-            pass
+        dpi = args.dpi if args.dpi else prompt_for_dpi()
+        output_path = clean_path_input(args.output) if args.output else get_default_output_path(input_path, dpi)
+
+        success = compress_pdf(input_path, output_path, dpi, gs_executable=gs_bin)
+        if not success:
+            sys.exit(1)
+        display_summary(input_path, output_path, dpi)
+        return
+
+    # 3. Interactive Loop Mode (Finder / File Explorer / interactive terminal)
+    print_banner()
+    current_pdf = prompt_for_pdf_file()
+
+    while current_pdf is not None:
+        # If user passed --dpi on CLI but no input file, use it; otherwise prompt for DPI
+        dpi = args.dpi if args.dpi else prompt_for_dpi()
+
+        # Determine output file path
+        output_path = clean_path_input(args.output) if args.output else get_default_output_path(current_pdf, dpi)
+
+        # Execute compression
+        success = compress_pdf(current_pdf, output_path, dpi, gs_executable=gs_bin)
+        if success:
+            display_summary(current_pdf, output_path, dpi)
         else:
-            print_banner()
-        dpi = prompt_for_dpi()
+            print(f"{Style.YELLOW}Compression failed. You can retry with a different setting or try another PDF.{Style.RESET}\n")
 
-    # 4. Determine output file path
-    if args.output:
-        output_path = clean_path_input(args.output)
-    else:
-        output_path = get_default_output_path(input_path, dpi)
+        # Ask what to do next: compress a different PDF, retry this one, or exit
+        current_pdf = prompt_next_action(current_pdf)
 
-    # 5. Execute compression
-    success = compress_pdf(input_path, output_path, dpi, gs_executable=gs_bin)
-    if not success:
-        sys.exit(1)
-
-    # 6. Display detailed summary
-    display_summary(input_path, output_path, dpi)
+    print(f"\n{Style.GREEN}All done. Goodbye!{Style.RESET}\n")
 
 
 if __name__ == "__main__":
