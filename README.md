@@ -9,6 +9,12 @@
   <strong>100% offline. Pure Python. macOS, Windows, and Linux.</strong>
 </p>
 
+<p align="center">
+  <a href="https://github.com/marijnio/my-terminal-pdf-compressor/releases/latest">
+    <img src="https://img.shields.io/github/v/release/marijnio/my-terminal-pdf-compressor?label=Download&style=for-the-badge" alt="Download Latest Release" />
+  </a>
+</p>
+
 ---
 
 ## Why PDF Chomper?
@@ -50,7 +56,32 @@ Pick [1-5] (Enter for 2): 2
 
 ---
 
-## Quick Start
+## Download
+
+Download a standalone executable for your platform — **no Python installation required**:
+
+| Platform | Download |
+| :--- | :--- |
+| **macOS** (Apple Silicon — M1/M2/M3/M4) | [PDF-Chomper-macOS-AppleSilicon.zip](https://github.com/marijnio/my-terminal-pdf-compressor/releases/latest/download/PDF-Chomper-macOS-AppleSilicon.zip) |
+| **macOS** (Intel) | [PDF-Chomper-macOS-Intel.zip](https://github.com/marijnio/my-terminal-pdf-compressor/releases/latest/download/PDF-Chomper-macOS-Intel.zip) |
+| **Windows** (64-bit) | [PDF-Chomper-Windows-x64.zip](https://github.com/marijnio/my-terminal-pdf-compressor/releases/latest/download/PDF-Chomper-Windows-x64.zip) |
+| **Linux** (64-bit) | [pdf-chomper-linux-x64.tar.gz](https://github.com/marijnio/my-terminal-pdf-compressor/releases/latest/download/pdf-chomper-linux-x64.tar.gz) |
+
+View all releases, release notes, and `SHA256SUMS.txt` on the [Latest Release page](https://github.com/marijnio/my-terminal-pdf-compressor/releases/latest).
+
+### How to run
+1. Unzip the downloaded archive.
+2. Double-click **`PDF Chomper`** (macOS) or **`PDF Chomper.exe`** (Windows), or run `./pdf-chomper` in your terminal on Linux.
+3. Drag and drop a PDF into the window, press `[Enter]` for the default `96 DPI` Slide Deck preset, and PDF Chomper saves `<name>_compressed_96dpi.pdf` right next to your original file.
+
+> [!NOTE]
+> **First-run security notice (unsigned open-source binaries)**
+> - **macOS**: If macOS blocks the first launch, open **System Settings → Privacy & Security** and click **Open Anyway** (or run `xattr -d com.apple.quarantine "PDF Chomper"` in Terminal).
+> - **Windows**: If Windows SmartScreen appears, click **More info → Run anyway**.
+
+---
+
+## Run from Source (Python 3.10+)
 
 ### 1. Prerequisites
 

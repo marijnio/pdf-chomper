@@ -1,0 +1,165 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Verify version consistency
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check version consistency
+        shell: bash
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            python scripts/build_release.py --check-version --tag "${GITHUB_REF_NAME}"
+          else
+            python scripts/build_release.py --check-version
+          fi
+
+  build:
+    name: Build (${{ matrix.platform }})
+    needs: check
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            os: macos-15
+            binary_name: "PDF Chomper"
+            archive_name: "PDF-Chomper-macOS-AppleSilicon.zip"
+            archive_format: "zip"
+          - platform: macos-x64
+            os: macos-15-intel
+            binary_name: "PDF Chomper"
+            archive_name: "PDF-Chomper-macOS-Intel.zip"
+            archive_format: "zip"
+          - platform: windows-x64
+            os: windows-latest
+            binary_name: "PDF Chomper"
+            archive_name: "PDF-Chomper-Windows-x64.zip"
+            archive_format: "zip"
+          - platform: linux-x64
+            os: ubuntu-latest
+            binary_name: "pdf-chomper"
+            archive_name: "pdf-chomper-linux-x64.tar.gz"
+            archive_format: "tar.gz"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build, smoke-test, and package
+        shell: bash
+        run: |
+          python scripts/build_release.py \
+            --binary-name "${{ matrix.binary_name }}" \
+            --archive-name "${{ matrix.archive_name }}" \
+            --archive-format "${{ matrix.archive_format }}"
+
+      - name: Upload release archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: dist/${{ matrix.archive_name }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download built archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          (
+            cd release-assets
+            LC_ALL=C ls -1 | grep -v '^SHA256SUMS\.txt$' | sort | xargs sha256sum > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+
+      - name: Assemble release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > release-notes.md <<EOF
+          Standalone, zero-dependency **PDF Chomper** executables (no Python installation required).
+
+          | Platform | Download |
+          | :--- | :--- |
+          | macOS (Apple Silicon — M1/M2/M3/M4) | [\`PDF-Chomper-macOS-AppleSilicon.zip\`](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/PDF-Chomper-macOS-AppleSilicon.zip) |
+          | macOS (Intel) | [\`PDF-Chomper-macOS-Intel.zip\`](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/PDF-Chomper-macOS-Intel.zip) |
+          | Windows (64-bit) | [\`PDF-Chomper-Windows-x64.zip\`](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/PDF-Chomper-Windows-x64.zip) |
+          | Linux (64-bit) | [\`pdf-chomper-linux-x64.tar.gz\`](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/pdf-chomper-linux-x64.tar.gz) |
+
+          ### First-run notes
+          - **macOS**: Unzip and double-click \`PDF Chomper\`. Because this open-source binary is not notarized with an Apple Developer ID, if macOS blocks the first launch, open **System Settings → Privacy & Security** and click **Open Anyway** (or run \`xattr -d com.apple.quarantine "PDF Chomper"\` in Terminal).
+          - **Windows**: Unzip and double-click \`PDF Chomper.exe\`. If Windows SmartScreen appears, click **More info → Run anyway**.
+          - **Linux**: Extract with \`tar -xzf pdf-chomper-linux-x64.tar.gz\` and run \`./pdf-chomper\`.
+          - **Verify checksums**: \`SHA256SUMS.txt\` is attached to this release.
+
+          EOF
+
+          AUTO_NOTES="$(gh api --method POST "/repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f "tag_name=${TAG}" -q .body 2>/dev/null || true)"
+          if [ -n "${AUTO_NOTES}" ]; then
+            printf '%s\n' "${AUTO_NOTES}" >> release-notes.md
+          fi
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          PRERELEASE_FLAG=""
+          if [[ "${TAG}" == *-* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --clobber
+          else
+            gh release create "${TAG}" release-assets/* \
+              --title "PDF Chomper ${TAG}" \
+              --notes-file release-notes.md \
+              ${PRERELEASE_FLAG}
+          fi
