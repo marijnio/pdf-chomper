@@ -2,6 +2,12 @@
 cd /d "%~dp0"
 title PDF Chomper
 
+:: Prefer local .venv if present
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" pdf_chomper.py %*
+    goto end
+)
+
 :: Check for official Python launcher 'py', then fallback to 'python'
 where py >nul 2>&1
 if %ERRORLEVEL% equ 0 (

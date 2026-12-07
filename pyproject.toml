@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdf-chomper"
+version = "1.0.0"
+description = "A quiet little bookworm that eats oversized PDF megabytes."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "pypdf>=5.0.0",
+    "Pillow>=10.0.0",
+]
+
+[project.scripts]
+pdf-chomper = "pdf_chomper:main"

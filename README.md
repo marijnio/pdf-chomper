@@ -6,7 +6,7 @@
 
 <p align="center">
   A quiet little bookworm that eats oversized PDF megabytes.<br />
-  <strong>100% offline. Zero Python dependencies. macOS, Windows, and Linux.</strong>
+  <strong>100% offline. Pure Python. macOS, Windows, and Linux.</strong>
 </p>
 
 ---
@@ -14,14 +14,14 @@
 ## Why PDF Chomper?
 
 - **Private by design**: Your decks and documents never leave your machine — no uploads, no file-size paywalls, no accounts.
-- **Zero setup bloat**: Pure Python 3 standard library under the hood, powered locally by Ghostscript.
+- **Pure Python engine**: Powered by [`pypdf`](https://pypi.org/project/pypdf/) (BSD-3-Clause) and [`Pillow`](https://pypi.org/project/Pillow/) (MIT-CMU) — no Ghostscript or system binaries required.
 - **Double-click friendly**: Launch [`PDF Chomper.command`](PDF%20Chomper.command) (macOS) or [`PDF Chomper.bat`](PDF%20Chomper.bat) (Windows) and drag-and-drop PDFs straight into the window.
 - **Scriptable when you need it**: Pass `--dpi`, `--output`, and `--plain` for clean CLI automation.
 
 ```text
          .-----.     PDF Chomper
     __  /  o o  \    Quietly eats bloated PDF megabytes.
-   (  \/   VVV   )   100% offline • Ghostscript-powered
+   (  \/   VVV   )   100% offline • Pure Python
     '---\-------'
 
 Drop a PDF here (or 'q' to quit): ~/Desktop/Q4_Deck.pdf
@@ -54,27 +54,23 @@ Pick [1-5] (Enter for 2): 2
 
 ### 1. Prerequisites
 
-PDF Chomper needs **Python 3** and **Ghostscript** installed once on your system.
+PDF Chomper needs **Python 3.10+** and two lightweight Python packages (`pypdf` and `Pillow`).
 
-- **macOS**:
+- **macOS / Linux**:
   ```bash
-  brew install ghostscript
+  python3 -m venv .venv
+  .venv/bin/pip install -r requirements.txt
   ```
-  *(If you don't have Homebrew yet, install it from [brew.sh](https://brew.sh).)*
 
 - **Windows**:
   1. Install Python 3 from [python.org](https://www.python.org/downloads/) (check **"Add python.exe to PATH"**).
-  2. Install Ghostscript via `winget`:
+  2. Set up the local environment:
      ```cmd
-     winget install ArtifexSoftware.GhostScript
+     py -3 -m venv .venv
+     .venv\Scripts\pip install -r requirements.txt
      ```
-     *Or download the installer from [ghostscript.com](https://ghostscript.com/releases.html).*
 
-- **Linux**:
-  ```bash
-  sudo apt install ghostscript   # Debian / Ubuntu
-  sudo dnf install ghostscript   # Fedora / RHEL
-  ```
+Both [`PDF Chomper.command`](PDF%20Chomper.command) and [`PDF Chomper.bat`](PDF%20Chomper.bat) automatically detect and use `.venv` when present.
 
 ### 2. Run PDF Chomper
 
@@ -88,23 +84,22 @@ Drag and drop your PDF into the terminal window, press `[Enter]` for the default
 #### Method 2: Interactive Terminal
 ```bash
 # macOS / Linux
-python3 pdf_chomper.py
+.venv/bin/python pdf_chomper.py
 
 # Windows
-python pdf_chomper.py
-# or: py -3 pdf_chomper.py
+.venv\Scripts\python pdf_chomper.py
 ```
 
 #### Method 3: Direct CLI
 ```bash
 # Compress with the 96 DPI preset
-python3 pdf_chomper.py presentation.pdf --dpi 96
+.venv/bin/python pdf_chomper.py presentation.pdf --dpi 96
 
 # Save to a custom output path
-python3 pdf_chomper.py presentation.pdf --dpi 150 --output final_compressed.pdf
+.venv/bin/python pdf_chomper.py presentation.pdf --dpi 150 --output final_compressed.pdf
 
 # Script-friendly output (no mascot art, colors, or spinner)
-python3 pdf_chomper.py presentation.pdf --dpi 96 --plain
+.venv/bin/python pdf_chomper.py presentation.pdf --dpi 96 --plain
 ```
 
 ---
@@ -123,37 +118,23 @@ python3 pdf_chomper.py presentation.pdf --dpi 96 --plain
 ---
 
 <details>
-<summary>Technical notes: how PDF Chomper shrinks PDFs (DPI vs. Ghostscript QFactor)</summary>
+<summary>Technical notes: how PDF Chomper shrinks PDFs in pure Python</summary>
 
-### Ghostscript Command Executed
+### Content-Stream DPI Calculation
 
-PDF Chomper locates `gs` (macOS/Linux) or `gswin64c` / `gswin32c` (Windows) and runs:
+In presentation decks and documents (Keynote, PowerPoint, Google Slides exports), bloated file sizes (50–100 MB+) are almost exclusively caused by oversized embedded images rendered at a fraction of their native pixel dimensions.
 
-```bash
-<gs_binary> -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dNOPAUSE -dQUIET -dBATCH \
-   -dDownsampleColorImages=true -dColorImageResolution=<DPI> \
-   -dDownsampleGrayImages=true -dGrayImageResolution=<DPI> \
-   -sOutputFile=<OUTPUT_PATH> <INPUT_PATH>
-```
+PDF Chomper inspects each page's PDF content stream (plus nested `/Subtype /Form` XObjects) while tracking the graphics state stack (`q` / `Q`) and Current Transformation Matrix (`cm`):
 
-### Why DPI Downsampling is the Primary Lever
+1. For every image placement (`Do`), it computes the actual rendered width and height on the page in PDF points (`hypot(a, b)` and `hypot(c, d)` scaled by `/UserUnit`), converts to inches (`/ 72`), and multiplies by the target DPI.
+2. If the same image XObject is placed multiple times across pages (e.g., as a small thumbnail and a full-slide background), PDF Chomper uses the **largest** rendered size so it never over-downsamples a shared asset.
 
-In presentation decks and documents (Keynote, PowerPoint, Google Slides exports), bloated file sizes (50–100 MB+) are almost exclusively caused by embedded oversized images (e.g., 12–24 megapixel phone photos or uncompressed graphics dropped onto a slide where they only display at 800×600 points).
+### Downsampling, Transparency, & Stream Cleanup
 
-- **DPI Downsampling** shrinks the underlying pixel matrix ($W \times H$). Dropping from 300+ DPI to 96 or 150 DPI reduces total pixel count quadratically ($O(n^2)$), shedding **70% to 90%** of the file weight with virtually no visible degradation on screen displays or projectors.
-- **JPEG Re-quantization** merely alters the compression ratio of existing pixels. Pushing quality lower introduces visible blockiness, color banding on gradients, and blurry text in screenshots for only marginal additional size savings.
-
-### How Ghostscript Manages JPEG Compression (`QFactor`)
-
-Ghostscript does not have a simple `-dQuality=80` switch for PDF generation (`-sDEVICE=pdfwrite`). Instead, it uses Adobe PostScript Distiller parameters via **`QFactor`**:
-
-- **Inverted Scale**: Unlike the standard 1–100 quality scale, `QFactor` is a quantization multiplier:
-  - `QFactor 0.15` $\approx$ ~95% Quality (Near-lossless, larger file)
-  - `QFactor 0.30` $\approx$ ~85% Quality (High quality)
-  - `QFactor 0.90` $\approx$ ~75% Quality (**Ghostscript default**)
-  - `QFactor 1.30` $\approx$ ~50% Quality (Noticeable artifacts)
-- **The Sweet Spot**: Ghostscript's default `QFactor 0.9` is already finely tuned for PDF downsampling at the "knee of the compression curve."
-- **Design Decision**: To preserve a fast, frictionless, single-question terminal workflow, PDF Chomper intentionally controls compression through target DPI rather than forcing users to balance both resolution and quantization settings.
+- **Lanczos resizing (never upscaling)**: Oversized images are resized cleanly with `Pillow` (`Image.Resampling.LANCZOS`) while preserving aspect ratio. Images already smaller than the target DPI are never upscaled.
+- **Transparency & modes**: Alpha channels and `/SMask` transparency masks are preserved cleanly; fully opaque `RGBA`/`LA` images are converted to `RGB`/`L` for better compression, and 1-bit stencil masks (`/ImageMask`) are left untouched.
+- **Balanced JPEG quality (`75`) + size guard**: Photographic images are re-encoded at JPEG quality `75` (the sweet spot between crisp slide visuals and compact file size). If re-encoding an image does not shrink its encoded stream, PDF Chomper keeps the original stream.
+- **PDF-level deduplication**: Page content streams are Flate-compressed and duplicate/unreferenced PDF objects are removed via `pypdf`.
 
 </details>
 
