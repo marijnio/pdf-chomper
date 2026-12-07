@@ -1,94 +1,110 @@
-# PDF Presentation Compressor (macOS & Windows)
+<p align="center">
+  <img src="assets/pdf-chomper-mascot.png" alt="PDF Chomper mascot" width="380" />
+</p>
 
-A standalone, beginner-friendly Python 3 terminal tool for macOS and Windows that compresses PDF presentations and documents using Ghostscript.
+<h1 align="center">PDF Chomper</h1>
 
-- **Zero External Dependencies**: Built entirely with the Python standard library (`os`, `sys`, `subprocess`, `shutil`, `pathlib`, `re`, `argparse`).
-- **Double-Click Launchers**:
-  - **macOS**: `Compress PDF.command` (Finder)
-  - **Windows**: `Compress PDF.bat` (File Explorer)
-- **Drag-and-Drop Friendly**: Drag and drop PDF files directly into your terminal or command prompt window.
-- **Interactive & CLI Support**: Run interactively with guided menus or automate via command-line flags.
-- **Clear Size Summaries**: Displays original size, new size, space saved (MB), and reduction percentage.
-
----
-
-## Prerequisites
-
-This tool requires **Python 3** and **Ghostscript** to perform PDF downsampling and stream compression.
-
-### On macOS
-
-1. Check if Ghostscript is installed:
-   ```bash
-   which gs
-   ```
-2. If not installed, install it via [Homebrew](https://brew.sh):
-   ```bash
-   brew install ghostscript
-   ```
-
-### On Windows
-
-1. Install Python 3 from [python.org](https://www.python.org/downloads/) (ensure **"Add python.exe to PATH"** is checked during setup).
-2. Install Ghostscript via Windows Package Manager (`winget`):
-   ```cmd
-   winget install ArtifexSoftware.GhostScript
-   ```
-   *Or download the official installer directly from [ghostscript.com](https://ghostscript.com/releases.html).*
+<p align="center">
+  A quiet little bookworm that eats oversized PDF megabytes.<br />
+  <strong>100% offline. Zero Python dependencies. macOS, Windows, and Linux.</strong>
+</p>
 
 ---
 
-## How to Run
+## Why PDF Chomper?
 
-### Method 1: Double-Click (Easiest)
+- **Private by design**: Your decks and documents never leave your machine — no uploads, no file-size paywalls, no accounts.
+- **Zero setup bloat**: Pure Python 3 standard library under the hood, powered locally by Ghostscript.
+- **Double-click friendly**: Launch [`PDF Chomper.command`](PDF%20Chomper.command) (macOS) or [`PDF Chomper.bat`](PDF%20Chomper.bat) (Windows) and drag-and-drop PDFs straight into the window.
+- **Scriptable when you need it**: Pass `--dpi`, `--output`, and `--plain` for clean CLI automation.
 
-- **On macOS**: Double-click **`Compress PDF.command`** in Finder.
-  > *Note: If macOS displays a security prompt on the first launch, right-click (or Control-click) `Compress PDF.command` and select **Open**.*
-- **On Windows**: Double-click **`Compress PDF.bat`** in File Explorer.
+```text
+         .-----.     PDF Chomper
+    __  /  o o  \    Quietly eats bloated PDF megabytes.
+   (  \/   VVV   )   100% offline • Ghostscript-powered
+    '---\-------'
 
-A terminal window will open automatically, ready for you to drag and drop your PDF! When finished, press `[Enter]` to close the window.
+Drop a PDF here (or 'q' to quit): ~/Desktop/Q4_Deck.pdf
 
----
+Q4_Deck.pdf (64.20 MB)
 
-### Method 2: Terminal / Command Prompt Interactive Mode
+How hungry?
+  1) Deep Chomp    — smallest file, email & chat        (72 DPI)
+  2) Slide Deck    — crisp on screens & projectors      (96 DPI)  [default]
+  3) Everyday      — balanced for reading & sharing     (150 DPI)
+  4) Light Nibble  — subtle trim, print-safe            (300 DPI)
+  5) Custom DPI    — enter your own number
 
-Run without arguments to start the interactive wizard:
+Pick [1-5] (Enter for 2): 2
 
-```bash
-# macOS / Linux
-python3 compress_pdf.py
+         .-----.
+    __  /  ^ ^  \    Good meal. 56.52 MB gone (88.0% smaller).
+   (  \/   ___   )
+    '---\-------'
 
-# Windows
-python compress_pdf.py
-# or: py -3 compress_pdf.py
+  Before  ████████████████████   64.20 MB  (67,318,579 bytes)
+  After   ██░░░░░░░░░░░░░░░░░░    7.68 MB  (8,053,063 bytes)
+  DPI     96
+  Saved   /Users/you/Desktop/Q4_Deck_compressed_96dpi.pdf
 ```
 
-1. **Provide PDF**: Drag and drop your PDF file into the terminal, or paste the file path.
-2. **Choose Strength**:
-   - `1) Extreme / Screen (72 DPI - maximum size reduction)`
-   - `2) Display / Deck (96 DPI - balanced for screen presentations)`
-   - `3) Standard / eBook (150 DPI - Ghostscript default)`
-   - `4) High / Print (300 DPI - light compression)`
-   - `5) Custom DPI (prompt user for integer)`
-3. **Review Summary**: View before-and-after file sizes, reduction percentage, and the path to the compressed file.
-
-The compressed file is automatically saved alongside the original file with `_compressed_<DPI>dpi.pdf` appended (e.g., `PitchDeck_compressed_96dpi.pdf`).
-
 ---
 
-### Method 3: Command-Line Arguments (Direct)
+## Quick Start
 
-You can also bypass prompts by providing arguments directly:
+### 1. Prerequisites
 
+PDF Chomper needs **Python 3** and **Ghostscript** installed once on your system.
+
+- **macOS**:
+  ```bash
+  brew install ghostscript
+  ```
+  *(If you don't have Homebrew yet, install it from [brew.sh](https://brew.sh).)*
+
+- **Windows**:
+  1. Install Python 3 from [python.org](https://www.python.org/downloads/) (check **"Add python.exe to PATH"**).
+  2. Install Ghostscript via `winget`:
+     ```cmd
+     winget install ArtifexSoftware.GhostScript
+     ```
+     *Or download the installer from [ghostscript.com](https://ghostscript.com/releases.html).*
+
+- **Linux**:
+  ```bash
+  sudo apt install ghostscript   # Debian / Ubuntu
+  sudo dnf install ghostscript   # Fedora / RHEL
+  ```
+
+### 2. Run PDF Chomper
+
+#### Method 1: Double-Click (Easiest)
+- **macOS**: Double-click **`PDF Chomper.command`** in Finder.
+  > *If macOS blocks the first launch, right-click `PDF Chomper.command` and choose **Open**.*
+- **Windows**: Double-click **`PDF Chomper.bat`** in File Explorer.
+
+Drag and drop your PDF into the terminal window, press `[Enter]` for the default `96 DPI` Slide Deck setting, and PDF Chomper saves `<name>_compressed_96dpi.pdf` right next to your original file.
+
+#### Method 2: Interactive Terminal
 ```bash
-# Compress with 96 DPI preset
-python compress_pdf.py presentation.pdf --dpi 96
+# macOS / Linux
+python3 pdf_chomper.py
 
-# Compress with custom output path
-python compress_pdf.py presentation.pdf --dpi 150 --output final_compressed.pdf
+# Windows
+python pdf_chomper.py
+# or: py -3 pdf_chomper.py
+```
 
-# Display help and options
-python compress_pdf.py --help
+#### Method 3: Direct CLI
+```bash
+# Compress with the 96 DPI preset
+python3 pdf_chomper.py presentation.pdf --dpi 96
+
+# Save to a custom output path
+python3 pdf_chomper.py presentation.pdf --dpi 150 --output final_compressed.pdf
+
+# Script-friendly output (no mascot art, colors, or spinner)
+python3 pdf_chomper.py presentation.pdf --dpi 96 --plain
 ```
 
 ---
@@ -97,16 +113,22 @@ python compress_pdf.py --help
 
 | Flag | Description |
 | :--- | :--- |
-| `input` | Optional path to input `.pdf` file. If omitted, prompts interactively. |
-| `-d`, `--dpi` | Target DPI for image downsampling (e.g. `72`, `96`, `150`, `300`). |
-| `-o`, `--output` | Custom destination file path (default: `<source>_compressed_<dpi>dpi.pdf`). |
+| `input` | Optional path to input `.pdf` file. Prompts interactively if omitted. |
+| `-d`, `--dpi` | Target DPI for image downsampling (`72`, `96`, `150`, `300`, or custom). |
+| `-o`, `--output` | Custom destination path (default: `<name>_compressed_<dpi>dpi.pdf`). |
+| `--plain` | Disable mascot art, ANSI colors, and spinner animation (also honors `NO_COLOR`). |
+| `-v`, `--version` | Show version (`PDF Chomper 1.0.0`) and exit. |
 | `-h`, `--help` | Show usage options and exit. |
 
 ---
 
-## Ghostscript Command Executed
+<details>
+<summary>Technical notes: how PDF Chomper shrinks PDFs (DPI vs. Ghostscript QFactor)</summary>
 
-The tool automatically locates `gs` (macOS/Linux) or `gswin64c` / `gswin32c` (Windows) and executes:
+### Ghostscript Command Executed
+
+PDF Chomper locates `gs` (macOS/Linux) or `gswin64c` / `gswin32c` (Windows) and runs:
+
 ```bash
 <gs_binary> -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dNOPAUSE -dQUIET -dBATCH \
    -dDownsampleColorImages=true -dColorImageResolution=<DPI> \
@@ -114,17 +136,15 @@ The tool automatically locates `gs` (macOS/Linux) or `gswin64c` / `gswin32c` (Wi
    -sOutputFile=<OUTPUT_PATH> <INPUT_PATH>
 ```
 
----
-
-## Technical Notes: DPI vs. JPEG Quality in Ghostscript
-
 ### Why DPI Downsampling is the Primary Lever
-In presentation decks and documents (Keynote, PowerPoint, Google Slides exports), bloated file sizes (50–100MB+) are almost exclusively caused by embedded oversized images (e.g., 12–24 megapixel phone photos or uncompressed graphics dropped onto a slide where they only display at 800×600 points).
+
+In presentation decks and documents (Keynote, PowerPoint, Google Slides exports), bloated file sizes (50–100 MB+) are almost exclusively caused by embedded oversized images (e.g., 12–24 megapixel phone photos or uncompressed graphics dropped onto a slide where they only display at 800×600 points).
 
 - **DPI Downsampling** shrinks the underlying pixel matrix ($W \times H$). Dropping from 300+ DPI to 96 or 150 DPI reduces total pixel count quadratically ($O(n^2)$), shedding **70% to 90%** of the file weight with virtually no visible degradation on screen displays or projectors.
 - **JPEG Re-quantization** merely alters the compression ratio of existing pixels. Pushing quality lower introduces visible blockiness, color banding on gradients, and blurry text in screenshots for only marginal additional size savings.
 
 ### How Ghostscript Manages JPEG Compression (`QFactor`)
+
 Ghostscript does not have a simple `-dQuality=80` switch for PDF generation (`-sDEVICE=pdfwrite`). Instead, it uses Adobe PostScript Distiller parameters via **`QFactor`**:
 
 - **Inverted Scale**: Unlike the standard 1–100 quality scale, `QFactor` is a quantization multiplier:
@@ -133,11 +153,12 @@ Ghostscript does not have a simple `-dQuality=80` switch for PDF generation (`-s
   - `QFactor 0.90` $\approx$ ~75% Quality (**Ghostscript default**)
   - `QFactor 1.30` $\approx$ ~50% Quality (Noticeable artifacts)
 - **The Sweet Spot**: Ghostscript's default `QFactor 0.9` is already finely tuned for PDF downsampling at the "knee of the compression curve."
-- **Design Decision**: To preserve a fast, frictionless, single-question terminal workflow, this tool intentionally controls compression through target DPI rather than forcing users to balance both resolution and quantization settings.
+- **Design Decision**: To preserve a fast, frictionless, single-question terminal workflow, PDF Chomper intentionally controls compression through target DPI rather than forcing users to balance both resolution and quantization settings.
+
+</details>
 
 ---
 
 ## License
 
-This project is released into the public domain under [The Unlicense](file:///Users/273974/Developer/my-terminal-pdf-compressor/LICENSE). You are free to copy, modify, publish, use, compile, sell, or distribute this software for any purpose, commercial or non-commercial.
-
+This project is released into the public domain under [The Unlicense](LICENSE). You are free to copy, modify, publish, use, compile, sell, or distribute this software for any purpose, commercial or non-commercial.
