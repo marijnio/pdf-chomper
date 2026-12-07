@@ -4,7 +4,19 @@ on:
   push:
     tags:
       - "v*"
+  release:
+    types:
+      - published
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag (e.g. v1.0.0) to attach executables to"
+        required: false
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -13,6 +25,8 @@ jobs:
   check:
     name: Verify version consistency
     runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.resolve.outputs.release_tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,11 +36,28 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check version consistency
+      - name: Resolve target release tag and check version consistency
+        id: resolve
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            python scripts/build_release.py --check-version --tag "${GITHUB_REF_NAME}"
+          RELEASE_TAG=""
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            RELEASE_TAG="${INPUT_TAG}"
+          elif [ "${EVENT_NAME}" = "release" ]; then
+            RELEASE_TAG="${EVENT_RELEASE_TAG}"
+          elif [ "${REF_TYPE}" = "tag" ]; then
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+          fi
+
+          echo "release_tag=${RELEASE_TAG}" >> "${GITHUB_OUTPUT}"
+
+          if [ -n "${RELEASE_TAG}" ]; then
+            python scripts/build_release.py --check-version --tag "${RELEASE_TAG}"
           else
             python scripts/build_release.py --check-version
           fi
@@ -92,8 +123,8 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, build]
+    if: needs.check.outputs.release_tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -119,7 +150,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.release_tag }}
         run: |
           cat > release-notes.md <<EOF
           Standalone, zero-dependency **PDF Chomper** executables (no Python installation required).
@@ -148,7 +180,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.release_tag }}
         run: |
           PRERELEASE_FLAG=""
           if [[ "${TAG}" == *-* ]]; then
@@ -157,6 +190,10 @@ jobs:
 
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" release-assets/* --clobber
+            EXISTING_BODY="$(gh release view "${TAG}" --json body -q .body 2>/dev/null || true)"
+            if [ -z "${EXISTING_BODY}" ]; then
+              gh release edit "${TAG}" --notes-file release-notes.md
+            fi
           else
             gh release create "${TAG}" release-assets/* \
               --title "PDF Chomper ${TAG}" \
